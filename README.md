@@ -62,8 +62,8 @@ Known gaps as of July 2026:
 | Object storage (MinIO + data connection) | ✅ Complete | |
 | Custom charts (llama-stack, rag-ui) | ✅ Complete | Copied from charts/ with real templates |
 | ExternalSecrets (HF token, MinIO creds) | ✅ Complete | |
-| Data pipeline (ingest block) | ⚠️ Partial | VP has ArgoCD app entry; QS has empty template dir. configure-pipeline equivalent not implemented. |
-| configure-pipeline (bucket + connection setup) | ❌ Missing | Upstream one-time setup chart has no block equivalent yet |
+| Data pipeline (ingest block) | ✅ Complete | Tekton Pipeline + Task + CronJob trigger + RBAC. Input resolution from vector_store and object_storage blocks. |
+| Bucket initialization (configure-pipeline) | ✅ Complete | bucket-init initContainer on MinIO Deployment — no separate Job or chart needed |
 | External chart dependencies | ❌ Not supported | QS generates inline templates; upstream uses shared chart registry |
 
 **Compiler:** [quickpat](https://github.com/atyronesmith/quickpat)
