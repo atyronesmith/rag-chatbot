@@ -1,0 +1,5 @@
+apiVersion: v2
+name: rag-ui
+description: Streamlit RAG chatbot UI powered by LlamaStack
+version: 0.1.0
+type: application

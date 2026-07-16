@@ -1,0 +1,58 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: rag-ui
+  labels:
+    app: rag-ui
+spec:
+  replicas: {{ .Values.replicas }}
+  selector:
+    matchLabels:
+      app: rag-ui
+  template:
+    metadata:
+      labels:
+        app: rag-ui
+    spec:
+      containers:
+        - name: rag-ui
+          image: {{ .Values.image }}
+          ports:
+            - name: http
+              containerPort: 8501
+              protocol: TCP
+          env:
+            - name: LLAMA_STACK_ENDPOINT
+              value: {{ .Values.llamaStackEndpoint | quote }}
+            - name: PGVECTOR_HOST
+              value: {{ .Values.pgvectorHost | quote }}
+            - name: PGVECTOR_PORT
+              value: {{ .Values.pgvectorPort | quote }}
+            - name: PGVECTOR_USER
+              value: {{ .Values.pgvectorUser | quote }}
+            - name: PGVECTOR_DB
+              value: {{ .Values.pgvectorDb | quote }}
+            - name: PGVECTOR_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.pgvectorSecret }}
+                  key: {{ .Values.pgvectorSecretKey }}
+          livenessProbe:
+            httpGet:
+              path: /
+              port: 8501
+            initialDelaySeconds: 15
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 8501
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: {{ .Values.resources.requests.cpu | quote }}
+              memory: {{ .Values.resources.requests.memory }}
+            limits:
+              cpu: {{ .Values.resources.limits.cpu | quote }}
+              memory: {{ .Values.resources.limits.memory }}

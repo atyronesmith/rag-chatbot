@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: rag-ui
+  labels:
+    app: rag-ui
+spec:
+  selector:
+    app: rag-ui
+  ports:
+    - name: http
+      port: 8501
+      targetPort: 8501
+      protocol: TCP

@@ -1,0 +1,251 @@
+# rag-chatbot — ApplicationSpec
+#
+# Enterprise RAG chatbot powered by LlamaStack, pgvector, and vLLM.
+# Documents are uploaded through the UI, embedded by the ingestion pipeline,
+# stored in pgvector, and retrieved at query time to augment LLM responses.
+#
+# Regenerate outputs:
+#   quickpat compose spec.yaml            # → vp-out/  (Validated Pattern)
+#   quickpat compose spec.yaml --format qs  # → qs-out/ (Helm chart)
+#
+# Docs:
+#   Spec format:   https://github.com/atyronesmith/quickpat/blob/main/docs/compose-tutorial.md
+#   Block catalog: https://github.com/atyronesmith/quickpat/blob/main/docs/compose-tutorial.md#block-types
+#   Examples:      https://github.com/atyronesmith/quickpat/tree/main/examples
+
+apiVersion: supplychain/v1alpha1
+kind: ApplicationSpec
+
+metadata:
+  name: rag-chatbot
+  description: >-
+    Enterprise RAG chatbot using LlamaStack agents, pgvector, and vLLM.
+    Supports document upload, embedding, retrieval, and agent-based workflows.
+  tier: sandbox
+  upstream:
+    # The upstream RAG quickstart chart lives under deploy/helm/rag/
+    # It uses Helm dependencies on the ai-architecture-charts shared registry
+    # (pgvector, llm-service, configure-pipeline, ingestion-pipeline, llama-stack).
+    repo: https://github.com/rh-ai-quickstart/RAG.git
+    path: deploy/helm/rag
+    branch: main
+
+# ── Blocks ────────────────────────────────────────────────────────────────────
+
+blocks:
+
+  # ── ai-platform-foundation ──────────────────────────────────────────────────
+  # datasciencepipelines: Managed is required here — the ingestion pipeline
+  # uses OpenShift Data Science Pipelines (Airflow/Kubeflow) for scheduling
+  # document embedding runs. This differs from lemonade-stand which removed it.
+  #
+  # Docs: https://github.com/atyronesmith/quickpat/blob/main/docs/compose-tutorial.md#ai-platform-foundation
+  platform:
+    type: ai-platform-foundation
+    config:
+      dsc:
+        kserve: Managed
+        dashboard: Managed
+        # datasciencepipelines required for the ingestion pipeline Tekton workloads
+        datasciencepipelines: Managed
+        modelmeshserving: Removed
+        trustyai: Removed
+        kueue: Removed
+        ray: Removed
+        trainingoperator: Removed
+        workbenches: Removed
+
+  # ── gpu-compute ─────────────────────────────────────────────────────────────
+  # GPU required for vLLM inference. mig_strategy: none for standard
+  # (non-partitioned) GPU allocation — RAG typically uses a single full GPU.
+  #
+  # Docs: https://github.com/atyronesmith/quickpat/blob/main/docs/compose-tutorial.md#gpu-compute
+  gpu:
+    type: gpu-compute
+    config:
+      mig_strategy: none
+      dcgm: true
+      vgpu_manager: false
+      driver:
+        upgrade_policy: { auto_upgrade: true }
+
+  # ── model-serving ────────────────────────────────────────────────────────────
+  # LLM served via vLLM as a KServe InferenceService. LlamaStack (custom
+  # component below) wraps this endpoint and exposes the LlamaStack API.
+  #
+  # Tool use flags required for agentic RAG workflows:
+  #   --enable-auto-tool-choice: allows the model to call tools autonomously
+  #   --tool-call-parser llama3_json: parses tool calls in Llama 3 format
+  #
+  # Docs: https://github.com/atyronesmith/quickpat/blob/main/docs/compose-tutorial.md#model-serving
+  llm:
+    type: model-serving
+    config:
+      model: meta-llama/Llama-3.2-3B-Instruct
+      runtime: vllm
+      image: quay.io/modh/vllm:rhoai-2.19-cuda
+      gpu: true
+      replicas:
+        min: 0
+        max: 1
+      resources:
+        requests: { cpu: 1, memory: 8Gi, gpu: 1 }
+        limits:   { cpu: 4, memory: 20Gi, gpu: 1 }
+      vllm_args:
+        enable_auto_tool_choice: ""
+        chat_template: /vllm-workspace/examples/tool_chat_template_llama3.2_json.jinja
+        tool_call_parser: llama3_json
+        max_model_len: "30444"
+      storage:
+        type: oci
+        uri: oci://quay.io/redhat-ai-services/modelcar-catalog:llama-3.2-3b-instruct
+    secrets:
+      # hf-token: HuggingFace access token for gated model weights.
+      # Required for Llama models. Set generate: false — user must supply this.
+      hf-token:
+        vault_path: rag-chatbot
+        key: hf_token
+        generate: false
+
+  # ── vector-store ─────────────────────────────────────────────────────────────
+  # pgvector for document embeddings. The upstream QS uses the ai-architecture-charts
+  # pgvector shared chart. The compiler generates inline templates that are
+  # functionally equivalent.
+  #
+  # NOTE: The upstream chart registers a pgvector data connection with LlamaStack
+  # automatically via configure-pipeline. That wiring is captured in the data-pipeline
+  # block below but requires LlamaStack-specific setup the generic block does not yet
+  # fully implement. See GAPS section in README.md.
+  #
+  # Docs: https://github.com/atyronesmith/quickpat/blob/main/docs/compose-tutorial.md#vector-store
+  db:
+    type: vector-store
+    config:
+      provider: pgvector
+      database: ragdb
+      port: 5432
+
+  # ── object-storage ────────────────────────────────────────────────────────────
+  # MinIO for staging uploaded documents before ingestion. The configure-pipeline
+  # chart in the upstream QS pre-creates the bucket and sets up the data connection
+  # between MinIO and the ingestion pipeline. This block provides the storage layer;
+  # bucket initialization is handled at pipeline runtime.
+  #
+  # Docs: https://github.com/atyronesmith/quickpat/blob/main/docs/compose-tutorial.md#object-storage
+  docs-storage:
+    type: object-storage
+    config:
+      provider: minio
+      storage: 10Gi
+      bucket: documents
+    secrets:
+      access-key:
+        vault_path: rag-chatbot/minio
+        key: AWS_ACCESS_KEY_ID
+        generate: true
+      secret-key:
+        vault_path: rag-chatbot/minio
+        key: AWS_SECRET_ACCESS_KEY
+        generate: true
+
+  # ── data-pipeline ─────────────────────────────────────────────────────────────
+  # Document ingestion pipeline: fetches documents from the MinIO bucket,
+  # chunks them, generates embeddings, and writes to pgvector.
+  #
+  # NOTE: The upstream QS uses two ai-architecture-charts components:
+  #   - configure-pipeline: one-time setup (bucket creation, LlamaStack registration)
+  #   - ingestion-pipeline: Tekton pipeline for document embedding
+  # The compiler's generic data-pipeline block generates a simplified Tekton Pipeline
+  # that covers the ingestion step but not the configure-pipeline setup phase.
+  # This is a known gap — see README.md.
+  #
+  # Docs: https://github.com/atyronesmith/quickpat/blob/main/docs/compose-tutorial.md#data-pipeline
+  ingest:
+    type: data-pipeline
+    config:
+      sources:
+        - name: uploaded-docs
+          type: s3
+          config:
+            bucket: documents
+      schedule: manual
+      chunk_size: 512
+    inputs:
+      vector_store: db
+      object_storage: docs-storage
+
+# ── Wiring ────────────────────────────────────────────────────────────────────
+wiring:
+  # Documents flow from MinIO through the ingestion pipeline into pgvector
+  - from: docs-storage
+    to: ingest
+    via: document-staging
+  - from: ingest
+    to: db
+    via: embeddings
+  # The LLM is the generation backend for LlamaStack
+  - from: llm
+    to: rag-ui
+    via: inference
+  # pgvector provides retrieval context to the RAG UI (via LlamaStack)
+  - from: db
+    to: rag-ui
+    via: retrieval
+
+# ── Custom Components ─────────────────────────────────────────────────────────
+#
+# llama-stack is modeled as a custom component rather than a block because it
+# is an AI application framework (agents, tool use, memory, provider config)
+# — not a pure infrastructure building block. A dedicated llama-stack block
+# type is a future addition to the catalog.
+
+custom:
+  # LlamaStack AI framework server. Wraps the vLLM InferenceService above
+  # and exposes the LlamaStack API (agents, RAG, tool use, memory) on port 8321.
+  # The RAG UI connects to this service rather than directly to vLLM.
+  llama-stack:
+    description: LlamaStack AI framework server for agents, RAG, and tool use
+    source:
+      image: quay.io/rh-ai-quickstart/llamastack-dist-vllm:0.2.33
+    replicas: 1
+    ports:
+      - name: http
+        port: 8321
+    env:
+      LLAMA_STACK_PORT: "8321"
+      # LLM endpoint — the vLLM InferenceService predictor service
+      INFERENCE_URL: "{{ blocks.llm.output.service_url }}"
+      # pgvector connection for the LlamaStack memory provider
+      PGVECTOR_HOST: "{{ blocks.db.output.endpoint }}"
+      PGVECTOR_DB: ragdb
+    resources:
+      requests: { cpu: 1, memory: 2Gi }
+      limits:   { cpu: 2, memory: 4Gi }
+
+  # Streamlit RAG chatbot UI. Users upload documents, ask questions, and
+  # toggle between simple RAG and agent-based workflows.
+  rag-ui:
+    description: Streamlit RAG chatbot frontend
+    source:
+      image: quay.io/rh-ai-quickstart/llamastack-dist-ui:0.2.33
+    replicas: 1
+    ports:
+      - name: http
+        port: 8501
+        route: true
+        tls: { termination: edge }
+    env:
+      # LlamaStack API endpoint
+      LLAMA_STACK_ENDPOINT: "http://llama-stack:8321"
+      # pgvector connection passed directly to the UI for display purposes
+      PGVECTOR_HOST: "{{ blocks.db.output.endpoint }}"
+      PGVECTOR_PORT: "5432"
+      PGVECTOR_USER: vectordb
+      PGVECTOR_DB: ragdb
+      PGVECTOR_PASSWORD: "{{ blocks.db.secrets.password }}"
+    resources:
+      requests: { cpu: 500m, memory: 1Gi }
+      limits:   { cpu: 1, memory: 2Gi }
+    probes:
+      liveness:  { path: /, port: 8501 }
+      readiness: { path: /, port: 8501 }

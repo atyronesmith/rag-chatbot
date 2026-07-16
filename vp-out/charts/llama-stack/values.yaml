@@ -1,0 +1,22 @@
+global:
+  pattern: ""
+
+image: quay.io/rh-ai-quickstart/llamastack-dist-vllm:0.2.33
+replicas: 1
+
+port: 8321
+
+# Inference endpoint — the vLLM InferenceService predictor
+inferenceUrl: ""
+
+# pgvector connection for memory provider
+pgvectorHost: ""
+pgvectorDb: ragdb
+
+resources:
+  requests:
+    cpu: "1"
+    memory: 2Gi
+  limits:
+    cpu: "2"
+    memory: 4Gi

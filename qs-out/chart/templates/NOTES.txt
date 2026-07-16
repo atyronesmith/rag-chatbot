@@ -1,0 +1,14 @@
+rag-chatbot has been installed.
+
+PREREQUISITES (must be installed before this chart):
+  - OpenShift AI operator installed (channel: fast)
+  - OpenShift Serverless operator installed
+  - Red Hat OpenShift Service Mesh operator installed
+  - DataScienceCluster configured with: kserve, dashboard, datasciencepipelines
+  - NVIDIA GPU Operator installed (channel: v24.9)
+  - Node Feature Discovery operator installed
+  - ClusterPolicy configured (mig_strategy: none)
+  - GPU node(s) available with nvidia.com/gpu resource
+
+After install, retrieve the application route with:
+  oc get route rag-chatbot-app -n rag-chatbot -o jsonpath="{.spec.host}"
