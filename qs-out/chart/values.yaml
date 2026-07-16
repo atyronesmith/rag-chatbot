@@ -5,8 +5,8 @@
 # Fill these in before helm install, or use scripts/create-secrets.sh
 secrets:
   llmHf_token: ""
-  docsStorageAws_access_key_id: ""
-  docsStorageAws_secret_access_key: ""
+  docsStorageAccessKey: ""
+  docsStorageSecretKey: ""
 
 # ── llm (model-serving) ──
 llm:
@@ -25,8 +25,17 @@ llm:
 
 # ── docs-storage (object-storage) ──
 docsStorage:
-  image: quay.io/trustyai/modelmesh-minio-examples:latest
-  storage: 10Gi
+  # provider: which storage backend to use at deploy time.
+  #   minio  = deploy MinIO in-cluster (default for bare metal)
+  #   odf    = use OpenShift Data Foundation (requires ODF installed)
+  #   s3     = use external AWS S3 or S3-compatible endpoint
+  provider: minio
+  bucket: documents
+  storage: 10Gi  # MinIO PVC size; ignored for odf and s3
+  image: quay.io/trustyai/modelmesh-minio-examples:latest  # MinIO only
+  endpoint: ""  # s3: e.g. https://s3.amazonaws.com; derived for minio and odf
+  region: us-east-1  # s3 only
+  odfStorageClass: openshift-storage.noobaa.io  # odf only
 
 # ── ingest (data-pipeline) ──
 

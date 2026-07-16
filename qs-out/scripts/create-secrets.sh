@@ -8,6 +8,14 @@ NAMESPACE="${NAMESPACE:-rag-chatbot}"
 
 echo "Creating secrets for namespace: $NAMESPACE"
 
+# docs-storage (MinIO) — auto-generating credentials
+DOCSSTORAGE_ACCESS=$(openssl rand -hex 16)
+DOCSSTORAGE_SECRET=$(openssl rand -hex 32)
+oc create secret generic docs-storage-credentials \
+  --from-literal=AWS_ACCESS_KEY_ID="${DOCSSTORAGE_ACCESS}" \
+  --from-literal=AWS_SECRET_ACCESS_KEY="${DOCSSTORAGE_SECRET}" \
+  -n "$NAMESPACE" --dry-run=client -o yaml | oc apply -f -
+
 # Secret: llm-hf-token
 read -rsp "Enter hf_token for llm-hf-token: " HF_TOKEN; echo
 oc create secret generic llm-hf-token \

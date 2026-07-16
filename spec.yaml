@@ -135,7 +135,7 @@ blocks:
   docs-storage:
     type: object-storage
     config:
-      provider: minio
+      provider: minio   # minio | odf | s3 — override via platform values at deploy time
       storage: 10Gi
       bucket: documents
     secrets:
