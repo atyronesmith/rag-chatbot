@@ -38,6 +38,13 @@ docsStorage:
   odfStorageClass: openshift-storage.noobaa.io  # odf only
 
 # ── ingest (data-pipeline) ──
+ingest:
+  # image: ingestion pipeline container
+  image: quay.io/rh-ai-quickstart/ingestion-pipeline:latest
+  # schedule: manual | hourly | daily
+  schedule: manual
+  # cronSchedule: override the cron expression (ignored when schedule is manual)
+  cronSchedule: "7 2 * * *"
 
 # ── Custom components ─────────────────────────────────────────────
 llamaStack:
