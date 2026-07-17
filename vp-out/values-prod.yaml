@@ -3,14 +3,13 @@ clusterGroup:
   name: prod
   sharedValueFiles:
   - /overrides/values-{{ $.Values.global.clusterPlatform }}.yaml
+  - /overrides/values-{{ $.Values.global.device }}.yaml
   namespaces:
     vault: {}
     external-secrets-operator:
       operatorGroup: true
       targetNamespaces: []
     external-secrets: {}
-    openshift-nfd: {}
-    nvidia-gpu-operator: {}
     redhat-ods-operator:
       operatorGroup: true
       targetNamespaces: []
@@ -25,13 +24,6 @@ clusterGroup:
         opendatahub.io/dashboard: 'true'
         modelmesh-enabled: 'false'
   subscriptions:
-    nfd:
-      name: nfd
-      namespace: openshift-nfd
-    nvidia:
-      name: gpu-operator-certified
-      namespace: nvidia-gpu-operator
-      source: certified-operators
     rhoai:
       name: rhods-operator
       namespace: redhat-ods-operator
@@ -61,16 +53,6 @@ clusterGroup:
       project: prod
       chart: openshift-external-secrets
       chartVersion: 0.0.*
-    nfd:
-      name: nfd
-      namespace: openshift-nfd
-      project: prod
-      path: charts/nfd
-    nvidia-config:
-      name: nvidia-config
-      namespace: nvidia-gpu-operator
-      project: prod
-      path: charts/nvidia-config
     dsc:
       name: dsc
       namespace: redhat-ods-operator
@@ -83,6 +65,24 @@ clusterGroup:
       repoURL: https://github.com/rh-ai-quickstart/RAG.git
       path: deploy/helm/rag
       chartVersion: main
+      extraValueFiles:
+      - /overrides/rag-chatbot.yaml
+      ignoreDifferences:
+      - group: datasciencepipelinesapplications.opendatahub.io
+        kind: DataSciencePipelinesApplication
+        jsonPointers:
+        - /spec
+      - group: kubeflow.org
+        kind: Notebook
+        jsonPointers:
+        - /spec
+        - /metadata/annotations
+        - /metadata/labels
+      - group: route.openshift.io
+        kind: Route
+        jsonPointers:
+        - /spec/host
+        - /spec/alternateBackends
     rag-chatbot-secrets:
       name: rag-chatbot-secrets
       namespace: rag-chatbot

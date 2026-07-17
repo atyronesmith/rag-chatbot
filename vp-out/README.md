@@ -11,7 +11,7 @@ For full details, see the [original quickstart README](https://github.com/rh-ai-
 ## What This Pattern Provides
 
 - GitOps deployment via ArgoCD
-- Operator lifecycle management (OpenShift Service Mesh, Red Hat OpenShift AI, Node Feature Discovery, OpenShift Serverless, OpenShift Pipelines, NVIDIA GPU Operator)
+- Operator lifecycle management (OpenShift Service Mesh, NVIDIA GPU Operator, Red Hat OpenShift AI, Node Feature Discovery, OpenShift Serverless, OpenShift Pipelines)
 - HashiCorp Vault secret management
 - Multi-cloud support (AWS, Azure, GCP, IBM Cloud)
 

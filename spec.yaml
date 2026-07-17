@@ -22,6 +22,13 @@ metadata:
     Enterprise RAG chatbot using LlamaStack agents, pgvector, and vLLM.
     Supports document upload, embedding, retrieval, and agent-based workflows.
   tier: sandbox
+
+  # devices: deployment modes this application supports.
+  # Generates values-gpu.yaml and values-cpu.yaml device overrides.
+  # GPU operators (NFD, NVIDIA) move to values-gpu.yaml — set global.device=gpu
+  # at deploy time to activate them.
+  devices: [cpu, gpu]
+
   upstream:
     # The upstream RAG quickstart chart lives under deploy/helm/rag/
     # It uses Helm dependencies on the ai-architecture-charts shared registry
@@ -29,6 +36,42 @@ metadata:
     repo: https://github.com/rh-ai-quickstart/RAG.git
     path: deploy/helm/rag
     branch: main
+
+    # extraValues: written to overrides/rag-chatbot.yaml and passed to the
+    # upstream chart via extraValueFiles. Use for application-specific config
+    # that lives outside the block model (pipeline settings, sample data, etc.)
+    extraValues:
+      llm-service:
+        secret:
+          enabled: false
+      configure-pipeline:
+        secret:
+          create: false
+        minio:
+          secret:
+            create: false
+        sampleFileUpload:
+          enabled: true
+          bucket: documents
+
+    # ignoreDifferences: resources the upstream chart manages at runtime that
+    # ArgoCD should not try to reconcile back to the committed state.
+    ignoreDifferences:
+      - group: datasciencepipelinesapplications.opendatahub.io
+        kind: DataSciencePipelinesApplication
+        jsonPointers:
+          - /spec
+      - group: kubeflow.org
+        kind: Notebook
+        jsonPointers:
+          - /spec
+          - /metadata/annotations
+          - /metadata/labels
+      - group: route.openshift.io
+        kind: Route
+        jsonPointers:
+          - /spec/host
+          - /spec/alternateBackends
 
 # ── Blocks ────────────────────────────────────────────────────────────────────
 
