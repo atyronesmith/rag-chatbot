@@ -46,10 +46,23 @@ ingest:
   # cronSchedule: override the cron expression (ignored when schedule is manual)
   cronSchedule: "7 2 * * *"
 
-# ── Custom components ─────────────────────────────────────────────
-llamaStack:
+# ── llm-server (llama-stack) ──
+llmServer:
   image: quay.io/rh-ai-quickstart/llamastack-dist-vllm:0.2.33
-  replicas: 1
+  # inferenceUrl: vLLM predictor endpoint (derived from llm input block)
+  inferenceUrl: ""
+  # pgvectorHost: set if using LlamaStack memory with pgvector (derived from vector_store input block)
+  pgvectorHost: ""
+  pgvectorDb: vectordb
+  resources:
+    requests:
+      cpu: "1"
+      memory: 2Gi
+    limits:
+      cpu: "2"
+      memory: 4Gi
+
+# ── Custom components ─────────────────────────────────────────────
 ragUi:
   image: quay.io/rh-ai-quickstart/llamastack-dist-ui:0.2.33
   replicas: 1

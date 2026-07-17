@@ -13,12 +13,12 @@ The following operators are automatically installed by the Validated Pattern:
 
 | Operator | Subscription | Channel | Source |
 |----------|-------------|---------|--------|
-| Node Feature Discovery | nfd | stable | redhat-operators |
-| NVIDIA GPU Operator | gpu-operator-certified | v24.9 | certified-operators |
-| OpenShift Serverless | serverless-operator | stable | redhat-operators |
 | OpenShift Service Mesh | servicemeshoperator | stable | redhat-operators |
-| OpenShift Pipelines | openshift-pipelines-operator-rh | latest | redhat-operators |
 | Red Hat OpenShift AI | rhods-operator | fast | redhat-operators |
+| Node Feature Discovery | nfd | stable | redhat-operators |
+| OpenShift Serverless | serverless-operator | stable | redhat-operators |
+| OpenShift Pipelines | openshift-pipelines-operator-rh | latest | redhat-operators |
+| NVIDIA GPU Operator | gpu-operator-certified | v24.9 | certified-operators |
 
 ## Secrets Configuration
 

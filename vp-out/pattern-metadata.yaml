@@ -6,7 +6,7 @@ display_name: Rag Chatbot
 tier: sandbox
 quickpat:
   version: 0.1.0
-  generated: '2026-07-16'
+  generated: '2026-07-17'
   strategy: remote
   vault: true
   source:

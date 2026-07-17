@@ -24,3 +24,5 @@ spec:
       managementState: Removed
     workbenches:
       managementState: Removed
+    llamastackoperator:
+      managementState: Managed

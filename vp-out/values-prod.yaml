@@ -88,11 +88,6 @@ clusterGroup:
       namespace: rag-chatbot
       project: prod
       path: charts/rag-chatbot-secrets
-    llama-stack:
-      name: llama-stack
-      namespace: rag-chatbot
-      project: prod
-      path: charts/llama-stack
     rag-ui:
       name: rag-ui
       namespace: rag-chatbot

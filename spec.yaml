@@ -174,54 +174,45 @@ blocks:
       vector_store: db
       object_storage: docs-storage
 
+  # ── llama-stack ───────────────────────────────────────────────────────────────
+  # LlamaStack AI framework server: agents, RAG, tool use, memory.
+  # Wraps the vLLM InferenceService (llm block) and exposes the LlamaStack API
+  # on port 8321. The RAG UI connects to this service rather than directly to vLLM.
+  #
+  # The compiler automatically sets llamastackoperator: Managed in the
+  # DataScienceCluster when this block is present — no manual DSC config needed.
+  #
+  # Docs: https://github.com/atyronesmith/quickpat/blob/main/docs/compose-tutorial.md#llama-stack
+  llm-server:
+    type: llama-stack
+    config:
+      port: 8321
+      image: quay.io/rh-ai-quickstart/llamastack-dist-vllm:0.2.33
+    inputs:
+      llm: llm
+      vector_store: db
+
 # ── Wiring ────────────────────────────────────────────────────────────────────
 wiring:
-  # Documents flow from MinIO through the ingestion pipeline into pgvector
   - from: docs-storage
     to: ingest
     via: document-staging
   - from: ingest
     to: db
     via: embeddings
-  # The LLM is the generation backend for LlamaStack
   - from: llm
-    to: rag-ui
-    via: inference
-  # pgvector provides retrieval context to the RAG UI (via LlamaStack)
+    to: llm-server
+    via: inference-backend
   - from: db
+    to: llm-server
+    via: memory-backend
+  - from: llm-server
     to: rag-ui
-    via: retrieval
+    via: llama-stack-api
 
 # ── Custom Components ─────────────────────────────────────────────────────────
-#
-# llama-stack is modeled as a custom component rather than a block because it
-# is an AI application framework (agents, tool use, memory, provider config)
-# — not a pure infrastructure building block. A dedicated llama-stack block
-# type is a future addition to the catalog.
 
 custom:
-  # LlamaStack AI framework server. Wraps the vLLM InferenceService above
-  # and exposes the LlamaStack API (agents, RAG, tool use, memory) on port 8321.
-  # The RAG UI connects to this service rather than directly to vLLM.
-  llama-stack:
-    description: LlamaStack AI framework server for agents, RAG, and tool use
-    source:
-      image: quay.io/rh-ai-quickstart/llamastack-dist-vllm:0.2.33
-    replicas: 1
-    ports:
-      - name: http
-        port: 8321
-    env:
-      LLAMA_STACK_PORT: "8321"
-      # LLM endpoint — the vLLM InferenceService predictor service
-      INFERENCE_URL: "{{ blocks.llm.output.service_url }}"
-      # pgvector connection for the LlamaStack memory provider
-      PGVECTOR_HOST: "{{ blocks.db.output.endpoint }}"
-      PGVECTOR_DB: ragdb
-    resources:
-      requests: { cpu: 1, memory: 2Gi }
-      limits:   { cpu: 2, memory: 4Gi }
-
   # Streamlit RAG chatbot UI. Users upload documents, ask questions, and
   # toggle between simple RAG and agent-based workflows.
   rag-ui:
@@ -235,8 +226,8 @@ custom:
         route: true
         tls: { termination: edge }
     env:
-      # LlamaStack API endpoint
-      LLAMA_STACK_ENDPOINT: "http://llama-stack:8321"
+      # LlamaStack API endpoint — the llm-server block above
+      LLAMA_STACK_ENDPOINT: "http://llm-server:8321"
       # pgvector connection passed directly to the UI for display purposes
       PGVECTOR_HOST: "{{ blocks.db.output.endpoint }}"
       PGVECTOR_PORT: "5432"
